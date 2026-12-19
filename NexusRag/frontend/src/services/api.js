@@ -75,6 +75,19 @@ async function parseJsonSafely(response) {
   }
 }
 
+async function fetchWithRetry(url, options, retries = 2) {
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      return options ? await fetch(url, options) : await fetch(url);
+    } catch (err) {
+      if (attempt === retries) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+    }
+  }
+
+  throw new Error('Unable to connect to the NexusRAG backend.');
+}
+
 /**
  * Checks backend health status.
  *
@@ -150,7 +163,7 @@ export async function uploadDocument(file) {
 
   let response;
   try {
-    response = await fetch(`${BASE_URL}/documents/upload`, {
+    response = await fetchWithRetry(`${BASE_URL}/documents/upload`, {
       method: 'POST',
       body: formData,
     });
@@ -185,7 +198,7 @@ export async function uploadDocument(file) {
 export async function listDocuments() {
   let response;
   try {
-    response = await fetch(`${BASE_URL}/documents`);
+    response = await fetchWithRetry(`${BASE_URL}/documents`);
   } catch (netErr) {
     throw new ApiError('Unable to connect to the NexusRAG backend.', 0, netErr.message);
   }
